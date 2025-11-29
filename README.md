@@ -37,11 +37,68 @@ On Windows:
 5. Record **Client ID** and **Client Secret**
 
 ### Get a Refresh Token
-Use the included `get-refresh-token.js` script to obtain a refresh token:
+There are two methods to obtain a Google OAuth2 refresh token — use whichever fits your setup.
+
+Method A — Manual (OOB — quick, but may be deprecated):
+
+Use the included `get-refresh-token.js` or `get-refresh-token-local.js` scripts to obtain a refresh token. npm scripts are also available for convenience:
+
+```bash
+npm run get-token -- <CLIENT_ID> <CLIENT_SECRET> [REDIRECT_URI]
+npm run get-token-local -- <CLIENT_ID> <CLIENT_SECRET> [PORT]
+2. Run the manual script that prints an authorization URL:
 
 ```bash
 node get-refresh-token.js <CLIENT_ID> <CLIENT_SECRET> [REDIRECT_URI]
 ```
+
+Example (OOB):
+
+```bash
+node get-refresh-token.js <CLIENT_ID> <CLIENT_SECRET> urn:ietf:wg:oauth:2.0:oob
+```
+
+3. Open the URL in your browser and grant access to your account. Paste the displayed authorization code back into the terminal when requested — the script will print the refresh token.
+
+Method B — Local redirect (recommended):
+
+1. In the Google Cloud Console create an OAuth 2.0 Client ID of type "Web application" and add an authorized redirect URI, for example:
+
+```
+http://localhost:3000/oauth2callback
+```
+
+2. Run the local server script; it will open the browser and capture the callback automatically:
+
+```bash
+node get-refresh-token-local.js <CLIENT_ID> <CLIENT_SECRET> [PORT]
+```
+
+Example:
+
+```bash
+node get-refresh-token-local.js 558093330418-...apps.googleusercontent.com GOCSPX-...
+```
+
+3. The script opens a browser window, you sign in and grant access, and the script receives the authorization code and exchanges it for tokens. The refresh token is printed in the terminal.
+
+How to pick `GOOGLE_REDIRECT_URI`:
+
+- For Method A: `GOOGLE_REDIRECT_URI` can be `urn:ietf:wg:oauth:2.0:oob` (if your Google client permits OOB).
+- For Method B: use the same redirect you added in the OAuth client (e.g., `http://localhost:3000/oauth2callback`).
+
+Add the values to your `.env` file:
+
+```
+TELEGRAM_BOT_TOKEN=your_token_here
+GOOGLE_CLIENT_ID=your_client_id
+GOOGLE_CLIENT_SECRET=your_client_secret
+GOOGLE_REDIRECT_URI=urn:ietf:wg:oauth:2.0:oob
+GOOGLE_REFRESH_TOKEN=your_refresh_token
+GOOGLE_DRIVE_FOLDER_ID=optional_folder_id
+```
+
+Note: If OOB is disallowed for your Google project, use Method B.
 
 ## Installation
 
@@ -73,6 +130,46 @@ Build and run the container:
 ```bash
 docker build -t telegram-unrar-bot .
 docker run --env-file .env -it telegram-unrar-bot
+### Self-hosted Telegram API (bypass file size limit)
+
+If you want to allow file transfers larger than the Telegram Bot API default (50MB), you can deploy a self-hosted Telegram Bot API (`tdlib/telegram-bot-api`) or use a prebuilt Docker image. This runs a local API that uses TDLib and operates similarly to Telegram clients, and it allows larger file handling like a regular client.
+
+Important: Use this only if you understand the security and ToS implications. Make sure you protect and secure your server.
+
+Example docker-compose.yml for a minimal setup (folder: `telegram`):
+
+```yaml
+version: '3.7'
+services:
+	telegram-bot-api:
+		image: aiogram/telegram-bot-api:latest
+		restart: always
+		environment:
+			TELEGRAM_API_ID: "<api-id>"
+			TELEGRAM_API_HASH: "<api-hash>"
+			TELEGRAM_LOCAL: "1"
+		volumes:
+			- telegram-bot-api-data:/var/lib/telegram-bot-api
+		ports:
+			- "8081:8081"
+
+volumes:
+	telegram-bot-api-data:
+```
+
+Replace `<api-id>` and `<api-hash>` with the values from https://my.telegram.org — you must create an application there to get them.
+
+Steps:
+1. Make sure Docker and Docker Compose are installed.
+2. Save above `docker-compose.yml` to `telegram/docker-compose.yml` and run `sudo docker compose up -d`.
+3. Use the `TELEGRAM_API_BASE_URL` environment variable in your `.env` to point your bot to the server: e.g., `http://<vm-ip>:8081`.
+4. If you used your bot token with the official Bot API previously, call logout to clear the token (run in a browser):
+	 `https://api.telegram.org/bot<YOUR_TOKEN>/logout` — then stop the official bot if it's still running.
+5. Start your bot pointing to the self-hosted API (set `TELEGRAM_API_BASE_URL` in `.env`).
+
+You now run your bot against a local Telegram API which is implemented using TDLib. This often allows transferring larger files and behaves more like a regular Telegram client.
+
+Note: If you use the self-hosted API, you no longer have the official `api.telegram.org` gateway, so you will be responsible for maintaining uptime and following Telegram rules.
 ```
 
 ## Configuration

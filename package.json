@@ -1,11 +1,14 @@
 {
   "name": "telegram-unrar-bot",
+  "type": "commonjs",
   "version": "0.1.0",
   "description": "Telegram bot to extract archives and upload files to Google Drive",
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
-    "dev": "nodemon app.js"
+    "dev": "nodemon app.js",
+    "get-token": "node get-refresh-token.js",
+    "get-token-local": "node get-refresh-token-local.js"
   },
   "author": "",
   "license": "MIT",
@@ -13,6 +16,7 @@
     "axios": "^1.4.0",
     "dotenv": "^16.1.4",
     "googleapis": "^118.0.0",
+    "open": "^9.0.0",
     "node-telegram-bot-api": "^0.61.0"
   },
   "devDependencies": {
